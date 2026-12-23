@@ -57,7 +57,7 @@ const DEFAULT_TIERS: TierSpec[] = [
     code: 'pro',
     name: 'Pro / Sérénité',
     tagline: 'Formule Recommandée — Pour les propriétaires multi-biens et cabinets en croissance.',
-    priceMonthlyXof: 24900,
+    priceMonthlyXof: 34900,
     yearlyDiscountPercent: 20,
     featured: true,
     ctaLabel: 'Essayer 3 mois gratuitement',
@@ -82,7 +82,7 @@ const DEFAULT_TIERS: TierSpec[] = [
     code: 'expert',
     name: 'Expert / Agence',
     tagline: 'Multi-Parcs & Agences Immobilières — Biens illimités et équipes cloisonnées.',
-    priceMonthlyXof: 79900,
+    priceMonthlyXof: 99900,
     yearlyDiscountPercent: 20,
     ctaLabel: 'Lancer mon agence',
     quotas: {
@@ -172,7 +172,7 @@ function CellValue({ value }: { value: string | boolean }) {
 }
 
 export default function PlanComparator({ onOpenWizard }: PlanComparatorProps) {
-  const [billing, setBilling] = useState<'monthly' | 'yearly'>('monthly');
+  const [billing, setBilling] = useState<'quarterly' | 'yearly'>('quarterly');
   const [tiers, setTiers] = useState<TierSpec[]>(DEFAULT_TIERS);
 
   useEffect(() => {
@@ -240,12 +240,16 @@ export default function PlanComparator({ onOpenWizard }: PlanComparatorProps) {
     };
   }, []);
 
-  const formatPrice = (monthlyXof: number, discount: number) => {
-    if (monthlyXof === 0) return '0 FCFA';
-    const effective =
-      billing === 'yearly'
-        ? Math.round(monthlyXof * (1 - discount / 100))
-        : monthlyXof;
+  const computePrice = (quarterlyXof: number, discount: number) => {
+    if (quarterlyXof === 0) return 0;
+    return billing === 'yearly'
+      ? Math.round(quarterlyXof * 4 * (1 - discount / 100))
+      : Math.round(quarterlyXof);
+  };
+
+  const formatPrice = (quarterlyXof: number, discount: number) => {
+    const effective = computePrice(quarterlyXof, discount);
+    if (effective === 0) return '0 FCFA';
     return `${new Intl.NumberFormat('fr-FR').format(effective)} FCFA`;
   };
 
@@ -268,18 +272,18 @@ export default function PlanComparator({ onOpenWizard }: PlanComparatorProps) {
             </p>
           </div>
 
-          {/* Toggle Mensuel / Annuel */}
+          {/* Toggle Trimestriel (3 mois) / Annuel */}
           <div className="inline-flex items-center p-1 rounded-full bg-[#f2f2f1] border border-[#d8d8d2] self-start md:self-auto shrink-0">
             <button
               type="button"
-              onClick={() => setBilling('monthly')}
+              onClick={() => setBilling('quarterly')}
               className={`h-9 px-4 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
-                billing === 'monthly'
+                billing === 'quarterly'
                   ? 'bg-[#14221e] text-white'
                   : 'text-[#5e5b53] hover:text-[#14221e]'
               }`}
             >
-              Mensuel
+              Trimestriel (3 mois)
             </button>
             <button
               type="button"
@@ -341,15 +345,19 @@ export default function PlanComparator({ onOpenWizard }: PlanComparatorProps) {
                         {formatPrice(tier.priceMonthlyXof, tier.yearlyDiscountPercent)}
                       </span>
                       <span className={`text-[13px] ${isDark ? 'text-white/60' : 'text-[#5e5b53]'}`}>
-                        {tier.priceMonthlyXof === 0 ? '/ 3 mois d’essai' : '/ mois'}
+                        {tier.priceMonthlyXof === 0
+                          ? '/ 3 mois d’essai'
+                          : billing === 'yearly'
+                            ? '/ an'
+                            : '/ 3 mois'}
                       </span>
                     </div>
                     <p className={`text-[12px] mt-1 ${isDark ? 'text-white/55' : 'text-[#6b7280]'}`}>
                       {tier.priceMonthlyXof === 0
                         ? 'Aucun moyen de paiement requis'
                         : billing === 'yearly'
-                          ? 'Facturé annuellement (-20% inclus)'
-                          : 'Facturation mensuelle sans engagement'}
+                          ? `Soit ${new Intl.NumberFormat('fr-FR').format(Math.round(computePrice(tier.priceMonthlyXof, tier.yearlyDiscountPercent) / 4))} FCFA / 3 mois (-${tier.yearlyDiscountPercent}% inclus)`
+                          : 'Facturation trimestrielle (tous les 3 mois)'}
                     </p>
                   </div>
 
