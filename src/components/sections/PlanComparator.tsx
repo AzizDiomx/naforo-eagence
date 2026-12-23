@@ -189,6 +189,7 @@ export default function PlanComparator({ onOpenWizard }: PlanComparatorProps) {
           maxProperties?: number | string;
           maxLots?: number | string;
           maxTenants?: number | string;
+          features?: string | string[];
           isRecommended?: boolean;
         }>;
 
@@ -203,6 +204,28 @@ export default function PlanComparator({ onOpenWizard }: PlanComparatorProps) {
             const parsedLots = Number(match.maxLots);
             const parsedProps = Number(match.maxProperties);
             const parsedTenants = Number(match.maxTenants);
+
+            let featureTokens: string[] = [];
+            try {
+              featureTokens = typeof match.features === 'string'
+                ? JSON.parse(match.features)
+                : Array.isArray(match.features)
+                  ? match.features
+                  : [];
+            } catch {
+              featureTokens = [];
+            }
+
+            const readQuotaToken = (key: string): number | null => {
+              const tok = featureTokens.find((f) => typeof f === 'string' && f.startsWith(`quota:${key}:`));
+              if (!tok) return null;
+              const n = Number(tok.split(':')[2]);
+              return Number.isFinite(n) ? n : null;
+            };
+
+            const parsedStaff = readQuotaToken('staff');
+            const parsedWhatsapp = readQuotaToken('whatsapp');
+            const parsedLandlords = readQuotaToken('landlords');
 
             const fmtLimit = (n: number, unit: string, fallback: string) => {
               if (!Number.isFinite(n) || n <= 0) return fallback;
@@ -227,6 +250,30 @@ export default function PlanComparator({ onOpenWizard }: PlanComparatorProps) {
                 lots: fmtLimit(parsedLots, parsedLots === 1 ? 'immeuble' : 'immeubles', tier.quotas.lots),
                 properties: fmtLimit(parsedProps, 'unités', tier.quotas.properties),
                 tenants: fmtLimit(parsedTenants, 'locataires', tier.quotas.tenants),
+                staff:
+                  parsedStaff === null
+                    ? tier.quotas.staff
+                    : parsedStaff >= 999
+                      ? 'Équipe illimitée'
+                      : parsedStaff === 1
+                        ? '1 compte (Titulaire)'
+                        : `Jusqu’à ${parsedStaff} collaborateurs`,
+                whatsappMonthly:
+                  parsedWhatsapp === null
+                    ? tier.quotas.whatsappMonthly
+                    : parsedWhatsapp >= 9999
+                      ? 'Illimité'
+                      : parsedWhatsapp === 0
+                        ? '—'
+                        : `${new Intl.NumberFormat('fr-FR').format(parsedWhatsapp)} messages / mois`,
+                landlords:
+                  parsedLandlords === null
+                    ? tier.quotas.landlords
+                    : parsedLandlords >= 999
+                      ? 'Propriétaires illimités'
+                      : parsedLandlords === 0
+                        ? '—'
+                        : `Jusqu’à ${parsedLandlords} propriétaires`,
               },
             };
           })
